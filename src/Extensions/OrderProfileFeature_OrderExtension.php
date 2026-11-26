@@ -230,7 +230,58 @@ class OrderProfileFeature_OrderExtension extends Extension{
 		Requirements::javascriptTemplate("schrattenholz/orderprofilefeature:javascript/orderprofilefeature.js",$vars);
 		
 		$this->expandBasketLiveTime();
-		
+		$this->checkoutOhneWarenkorbUmleiten();
+	}
+	/**
+	 * Ein Warenkorb, der laenger als die Reservierungsfrist nicht angefasst wurde,
+	 * wird vom Cron (sake tasks:warenkoerbe-aufraeumen) entfernt. Wer dann noch eine
+	 * Checkout-Seite offen hat (am Handy laufen die Zeitgeber im Hintergrund nicht),
+	 * bekam bisher einen Serverfehler. Diese Antwort sagt stattdessen, was passiert ist,
+	 * und nennt den Weg zurueck zum Warenkorb.
+	 */
+	public function warenkorbAbgelaufenAntwort(){
+		return json_encode([
+			'Status'=>'expired',
+			'Message'=>'Dein Warenkorb ist abgelaufen, weil eine Weile nichts passiert ist. Die Ware war für dich reserviert und ist jetzt wieder für alle frei. Bitte lege die Produkte noch einmal in den Warenkorb.',
+			'Value'=>$this->warenkorbAbgelaufenLink()
+		]);
+	}
+	public function warenkorbAbgelaufenLink(){
+		$orderConfig=OrderConfig::get()->First();
+		$basketPage=$orderConfig ? $orderConfig->Basket() : null;
+		$link=($basketPage && $basketPage->exists()) ? $basketPage->Link() : '/';
+		return Controller::join_links($link, '?abgelaufen=1');
+	}
+	/** Fuer die Warenkorb-Seite: Hinweis anzeigen, wenn der Checkout hierher umgeleitet hat. */
+	public function WarenkorbAbgelaufen(){
+		$request=$this->getOwner()->getRequest();
+		return $request && $request->getVar('abgelaufen') && !$this->warenkorbHatInhalt();
+	}
+	public function warenkorbHatInhalt(){
+		$basket=$this->getBasket();
+		return $basket && $basket->ProductContainers()->Count()>0;
+	}
+	/**
+	 * Adresse, Lieferoptionen und Zusammenfassung ergeben ohne Warenkorb keinen Sinn.
+	 * Ein normaler Seitenaufruf (kein AJAX, keine Aktion) geht dann zur Warenkorb-Seite.
+	 */
+	protected function checkoutOhneWarenkorbUmleiten(){
+		$owner=$this->getOwner();
+		$request=$owner->getRequest();
+		if(!$request || $request->isAjax() || $request->param('Action')){
+			return;
+		}
+		$seite=method_exists($owner,'data') ? $owner->data() : null;
+		$checkoutSeiten=['Schrattenholz\\Order\\CheckoutAddress','Schrattenholz\\Order\\CheckoutSummary','Schrattenholz\\Delivery\\CheckoutDelivery'];
+		$istCheckout=false;
+		foreach($checkoutSeiten as $klasse){
+			if($seite && is_a($seite,$klasse)){
+				$istCheckout=true;
+			}
+		}
+		if($istCheckout && !$this->warenkorbHatInhalt()){
+			$owner->redirect($this->warenkorbAbgelaufenLink());
+		}
 	}
 	public function expandBasketLiveTime(){
 		$basket=$this->getBasket();
@@ -772,6 +823,9 @@ class OrderProfileFeature_OrderExtension extends Extension{
 	public function makeOrder(){
 
 		$basket= $this->getBasket();
+		if(!$this->warenkorbHatInhalt()){
+			return $this->warenkorbAbgelaufenAntwort();
+		}
 		$email = Email::create()
 		->setHTMLTemplate('Schrattenholz\\OrderProfileFeature\\Layout\\ConfirmationClient')
 		->setData([
@@ -822,6 +876,10 @@ class OrderProfileFeature_OrderExtension extends Extension{
 	}
 	public function deleteInactiveBasket(){
 		$basket=$this->getBasket();
+		if(!$basket){
+			// Schon weg (Cron oder zweiter Tab) -- dann ist nichts mehr zu tun.
+			return '';
+		}
 		
 		if($basket->ProductContainers()->Count()>0){
 			foreach($basket->ProductContainers() as $pc){
