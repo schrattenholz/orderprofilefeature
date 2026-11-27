@@ -748,7 +748,13 @@ class OrderProfileFeature_OrderExtension extends Extension{
 			}else{
 					if($this->sendDoubleOptIn($client)){
 						$returnValues->Status='good';
-						$returnValues->Message="Du erhälst eine E-Mail mit der du deine Anmeldung Bestätigen musst.";
+						$returnValues->Message="Du erhältst eine E-Mail, mit der du deine Anmeldung bestätigen musst.";
+						if($personenDaten['CreateUserAccountCustomerGroup']!=$defaultCostumerGroup->ID){
+							// Derselbe Hinweis wie ohne Bestaetigungsmail (Zweig oben) -- der Dialog schickt immer
+							// sec mit, der Hinweis kam deshalb bisher nie an.
+							$returnValues->Status='info';
+							$returnValues->Message.=" Ihr Benutzerkonto wurde bis zur Prüfung vorerst als ".Group::get()->byID($defaultCostumerGroup->GroupID)->Title." angelegt. Sie erhalten eine E-Mail sobald wir Ihren Status geprüft haben. Es werden bis zur Bestätigung die Preise für Privatkunden angezeigt. Natürlich passen wir die Preise auf Ihrer Rechnung entsprechend Ihrer endgültigen Kundengruppe an.";
+						}
 					}else{
 						$returnValues->Status='error';
 						$returnValues->Message="Bitte versuche es erneut. Sollte es wiederholt nicht funktionieren kontaktiere uns bitte per Telefon oder E-Mail.";
@@ -773,9 +779,14 @@ class OrderProfileFeature_OrderExtension extends Extension{
 			->setFrom($orderConfig->InfoEmail)
 			->setTo($client->Email)
 			->setSubject("Bitte bestätige die Registrierung bei ".SiteConfig::get()->byID(1)->Title);
-		if($email->send()){
+		// SS6: Email::send() gibt nichts zurueck (void) und wirft bei einem Fehler. Frueher stand
+		// hier if($email->send()) -- immer falsch: die Registrierung meldete "Bitte versuche es
+		// erneut", obwohl Konto und Mail da waren (dev 2026-11-27).
+		try{
+			$email->send();
 			return true;
-		}else{
+		}catch(\Throwable $e){
+			\SilverStripe\Core\Injector\Injector::inst()->get(\Psr\Log\LoggerInterface::class)->error('Mail nicht verschickt: '.$e->getMessage());
 			return false;
 		}
 		//return $this->getOwner()->httpError(500, "stop");

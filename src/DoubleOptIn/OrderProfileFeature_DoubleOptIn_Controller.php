@@ -75,10 +75,15 @@ class OrderProfileFeature_DoubleOptIn_Controller extends PageController{
 			->setFrom(OrderConfig::get()->First()->InfoEmail)
 			->setTo($client->Email)
 			->setSubject($subject);
-		if($email->send()){
+		// SS6: Email::send() gibt nichts zurueck (void) und wirft bei einem Fehler. Frueher stand
+		// hier if($email->send()) -- immer falsch: die Registrierung meldete "Bitte versuche es
+		// erneut", obwohl Konto und Mail da waren (dev 2026-11-27).
+		try{
+			$email->send();
 			return true;
-		}else{
-				return false;
+		}catch(\Throwable $e){
+			\SilverStripe\Core\Injector\Injector::inst()->get(\Psr\Log\LoggerInterface::class)->error('Mail nicht verschickt: '.$e->getMessage());
+			return false;
 		}
 	}
 }
