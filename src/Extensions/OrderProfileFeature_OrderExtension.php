@@ -33,6 +33,7 @@ use SilverStripe\View\SSViewer;
 use SilverStripe\View\ThemeResourceLoader;
 use SilverStripe\SiteConfig\SiteConfig;
 use Schrattenholz\Order\Preis;
+use SilverStripe\Core\Validation\ValidationException;
 class OrderProfileFeature_OrderExtension extends Extension{
 
 	private static $allowed_actions = array (
@@ -696,10 +697,11 @@ class OrderProfileFeature_OrderExtension extends Extension{
 			
 			if($personenDaten['CreateUserAccountPassword']==$personenDaten['CreateUserAccountPasswordConfirm']){
 				$client->Password=$personenDaten['CreateUserAccountPassword'];
-				if(strlen($personenDaten['CreateUserAccountPassword'])>=8){
+				if(Passwortregel::erfuellt((string)$personenDaten['CreateUserAccountPassword'],$client)){
 				}else{
+					// Vorher pruefen statt beim write() an einer ValidationException abzustuerzen
 					$returnValues->Status='error';
-					$returnValues->Message="Das Passwort muss mindestens 8 Zeichen haben!";
+					$returnValues->Message=Passwortregel::HINWEIS;
 					$returnValues->Value='';
 					return $returnValues;
 
@@ -714,7 +716,15 @@ class OrderProfileFeature_OrderExtension extends Extension{
 
 			$defaultCostumerGroup=OrderCustomerGroup::get()->filter('IsDefault',true)->First();
 			$client->RequestedGroupID=Group::get()->byID(OrderCustomerGroup::get()->byID($personenDaten['CreateUserAccountCustomerGroup'])->GroupID)->ID;
-			$client->write();
+			try{
+				$client->write();
+			}catch(ValidationException $e){
+				// Letzte Sicherung: nichts gespeichert, Meldung statt 500
+				$returnValues->Status='error';
+				$returnValues->Message=Passwortregel::erfuellt((string)$personenDaten['CreateUserAccountPassword'],$client) ? $e->getMessage() : Passwortregel::HINWEIS;
+				$returnValues->Value='';
+				return $returnValues;
+			}
 			$client->Groups()->add(Group::get()->byID($defaultCostumerGroup->GroupID)->ID);
 
 

@@ -1,0 +1,15 @@
+SilverStripe\Security\Group:
+  privatkunden:
+    Title: Privatkunde
+    Code: privatkunden
+
+Schrattenholz\OrderProfileFeature\OrderCustomerGroup:
+  privat:
+    Title: Privatkunde
+    IsDefault: 1
+    Group: =>SilverStripe\Security\Group.privatkunden
+
+Page:
+  home:
+    Title: Home
+    URLSegment: home

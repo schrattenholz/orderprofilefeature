@@ -73,6 +73,12 @@ class OrderProfileFeature_Profile_ProfileDataController extends PageController{
 		$returnValues=new ArrayData(['Status'=>'error','Message'=>false,'Value'=>false]);
 		$client=Security::getCurrentUser();
 		if($personenDaten['Password']==$personenDaten['PasswordConfirm']){
+			if(!Passwortregel::erfuellt((string)$personenDaten['Password'],$client)){
+				$returnValues->Status='error';
+				$returnValues->Message=Passwortregel::HINWEIS;
+				$returnValues->Value='';
+				return json_encode($returnValues);
+			}
 			$validateResult=$client->changePassword($personenDaten['Password'],1);
 			if($validateResult->isValid()){
 					$returnValues->Status='good';
