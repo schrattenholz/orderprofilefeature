@@ -773,6 +773,7 @@ class OrderProfileFeature_OrderExtension extends Extension{
 			->setData([
 				//'BaseHref' => $_SERVER['SERVER_NAME'],
 				'CheckoutAddress' =>$client,
+				'Schluessel'=>Bestaetigungslink::schluessel($client, Bestaetigungslink::KUNDE),
 				'OrderConfig'=>OrderConfig::get()->First()
 
 			])
@@ -798,6 +799,7 @@ class OrderProfileFeature_OrderExtension extends Extension{
 			->setData([
 				//'BaseHref' => $_SERVER['SERVER_NAME'],
 				'CheckoutAddress' =>$client,
+				'Schluessel'=>Bestaetigungslink::schluessel($client, Bestaetigungslink::GRUPPE),
 				'OrderConfig'=>OrderConfig::get()->First()
 
 			])

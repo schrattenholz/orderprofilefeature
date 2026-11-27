@@ -18,18 +18,22 @@ class OrderProfileFeature_DoubleOptIn_Controller extends PageController{
 	);
 	 private static $url_handlers = array(        
 	 	'' => 'DoubleOptIn',
-        '$Action/$ClientID' => 'edit'
+        '$Action/$ClientID/$Schluessel' => 'edit'
     );
 	public function edit() {
 			$member=Member::get()->byID($this->getRequest()->param('ClientID'));
 			$doc=new ArrayData
 			(
 				array(
-					'Content'=>"test",'Client'=>$member
+					'Content'=>"test",'Client'=>$member,'Title'=>'Registrierung bestätigen'
 				)
 			);
 			$client=Member::get()->byID($this->getRequest()->param('ClientID'));
-			if($client->NeedsDoubleOptIn){
+			if(!Bestaetigungslink::gueltig($client, Bestaetigungslink::KUNDE, $this->getRequest()->param('Schluessel'))){
+				// Kein Konto zu dieser Nummer, oder der Pruefschluessel fehlt/stimmt nicht (frueher reichte
+				// die Nummer -- fremde Konten liessen sich so bestaetigen oder loeschen)
+				$doc->Content="Dieser Bestätigungslink ist nicht gültig. Bitte verwende den Link aus der E-Mail oder registriere dich erneut.";
+			}else if($client->NeedsDoubleOptIn){
 				if($this->getRequest()->param('Action')=='confirm'){
 					$client->DoubleOptIn=true;
 					$doc->Content="Deine Registrieung ist nun abgeschlossen. ";
@@ -52,7 +56,9 @@ class OrderProfileFeature_DoubleOptIn_Controller extends PageController{
 				$doc->Content="Die Registrierung ist bereits abgeschlossen.";
 			}
 			
-			return $doc->renderWith('Schrattenholz\\OrderProfileFeature\\DoubleOptIn'); 
+			// Im Kontext des Controllers rendern: nur so stehen $OrderConfig (Logo im Kopf), Menue
+			// und Links zur Verfuegung. Ein loses ArrayData kannte sie nicht -- das Logo blieb leer.
+			return $this->customise($doc)->renderWith('Schrattenholz\\OrderProfileFeature\\DoubleOptIn');
 
 	}
 	public function sendGroupConfirmation($client,$message)

@@ -1,0 +1,52 @@
+SilverStripe\Security\Group:
+  privatkunden:
+    Title: Privatkunde
+    Code: privatkunden
+  wiederverkaeufer:
+    Title: Wiederverkäufer
+    Code: wiederverkaeufer
+
+Schrattenholz\OrderProfileFeature\OrderCustomerGroup:
+  privat:
+    Title: Privatkunde
+    IsDefault: 1
+    Group: =>SilverStripe\Security\Group.privatkunden
+  haendler:
+    Title: Wiederverkäufer
+    IsDefault: 0
+    Group: =>SilverStripe\Security\Group.wiederverkaeufer
+
+Schrattenholz\Order\OrderConfig:
+  konfiguration:
+    Title: Test
+    InfoEmail: info@test.example
+    OrderEmail: shop@test.example
+
+SilverStripe\SiteConfig\SiteConfig:
+  seite:
+    Title: Testhof
+
+Page:
+  home:
+    Title: Home
+    URLSegment: home
+
+SilverStripe\Security\Member:
+  neukunde:
+    FirstName: Neu
+    Surname: Kunde
+    Email: neu@test.example
+    Password: Worldscr8tcher
+    NeedsDoubleOptIn: 1
+    DoubleOptIn: 0
+    RequestedGroup: =>SilverStripe\Security\Group.privatkunden
+    Groups: =>SilverStripe\Security\Group.privatkunden
+  haendler:
+    FirstName: Hans
+    Surname: Haendler
+    Email: haendler@test.example
+    Password: Worldscr8tcher
+    NeedsDoubleOptIn: 0
+    DoubleOptIn: 1
+    RequestedGroup: =>SilverStripe\Security\Group.wiederverkaeufer
+    Groups: =>SilverStripe\Security\Group.privatkunden

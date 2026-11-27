@@ -18,7 +18,7 @@ class OrderProfileFeature_GroupConfirmation_Controller extends PageController{
 	);
 	 private static $url_handlers = array(        
 	 	'' => 'GroupConfirmation',
-        '$Action/$ClientID' => 'edit'
+        '$Action/$ClientID/$Schluessel' => 'edit'
     );
 	public function edit() {
 			$member=Member::get()->byID($this->getRequest()->param('ClientID'));
@@ -30,7 +30,11 @@ class OrderProfileFeature_GroupConfirmation_Controller extends PageController{
 			);
 			$client=Member::get()->byID($this->getRequest()->param('ClientID'));
 			$defaultCostumerGroup=OrderCustomerGroup::get()->filter('IsDefault',true)->First();
-			if($client->RequestedGroupID>0){
+			if(!Bestaetigungslink::gueltig($client, Bestaetigungslink::GRUPPE, $this->getRequest()->param('Schluessel'))){
+				// Ohne gueltigen Pruefschluessel nichts aendern -- sonst konnte sich jeder Kunde mit seiner
+				// eigenen Nummer selbst zum Wiederverkaeufer machen
+				$doc->Content="Dieser Link ist nicht gültig. Bitte verwende den Link aus der E-Mail oder setze die Kundengruppe im CMS.";
+			}else if($client->RequestedGroupID>0){
 				if($this->getRequest()->param('Action')=='confirm'){
 					$client->Groups()->add(Group::get()->byID($client->RequestedGroupID));
 					$client->Groups()->remove(Group::get()->byID($defaultCostumerGroup->GroupID));
